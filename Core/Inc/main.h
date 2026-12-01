@@ -57,6 +57,16 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define imu_accl_cs_Pin GPIO_PIN_0
+#define imu_accl_cs_GPIO_Port GPIOC
+#define imu_gyro_cs_Pin GPIO_PIN_3
+#define imu_gyro_cs_GPIO_Port GPIOC
+#define imu_accl_int_Pin GPIO_PIN_10
+#define imu_accl_int_GPIO_Port GPIOE
+#define imu_accl_int_EXTI_IRQn EXTI15_10_IRQn
+#define imu_gyro_int_Pin GPIO_PIN_12
+#define imu_gyro_int_GPIO_Port GPIOE
+#define imu_gyro_int_EXTI_IRQn EXTI15_10_IRQn
 
 /* USER CODE BEGIN Private defines */
 
