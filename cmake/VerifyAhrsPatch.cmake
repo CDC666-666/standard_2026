@@ -1,0 +1,12 @@
+# Authorized local delta against MadgwickAHRS e98a223; normalize checkout EOLs only.
+set(ahrs_header "${CMAKE_CURRENT_SOURCE_DIR}/Modules/xrobot-org/MadgwickAHRS/MadgwickAHRS.hpp")
+if(NOT EXISTS "${ahrs_header}")
+    message(FATAL_ERROR "Resolve xrobot.lock, apply ../tools/apply_official_ahrs_patch.py, then run xrobot gen.")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ahrs_header}")
+file(READ "${ahrs_header}" ahrs_text)
+string(REPLACE "\r\n" "\n" ahrs_text "${ahrs_text}")
+string(SHA256 ahrs_digest "${ahrs_text}")
+if(NOT ahrs_digest STREQUAL "31fd91ecfdef20253f27963cd4aefe21d0cf3bba933789743d4e0cad72bb9ff6")
+    message(FATAL_ERROR "AHRS source is missing the approved zero-gradient patch or has unexpected changes. Run ../tools/apply_official_ahrs_patch.py and xrobot gen; do not bypass this check.")
+endif()

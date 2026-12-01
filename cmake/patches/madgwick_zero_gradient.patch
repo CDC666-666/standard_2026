@@ -1,0 +1,14 @@
+diff --git a/MadgwickAHRS.hpp b/MadgwickAHRS.hpp
+--- a/MadgwickAHRS.hpp
++++ b/MadgwickAHRS.hpp
+@@ -197,7 +197,9 @@
+            4.0f * q2q2 * this->quaternion_.z() - q_2q2 * ay;
+ 
+       /* normalise step magnitude */
+-      recip_norm = InvSqrtf(s0 * s0 + s1 * s1 + s2 * s2 + s3 * s3);
++      // A zero gradient is already aligned: apply no correction instead of 0 * inf.
++      const float step_norm_squared = s0 * s0 + s1 * s1 + s2 * s2 + s3 * s3;
++      recip_norm = step_norm_squared > 0.0f ? InvSqrtf(step_norm_squared) : 0.0f;
+ 
+       s0 *= recip_norm;
+       s1 *= recip_norm;
