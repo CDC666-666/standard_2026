@@ -2,15 +2,34 @@
 // Edit only between "User Code Begin" and "User Code End"; the rest is regenerated.
 #include "app_main.h"
 
+#include "flash_map.hpp"
 #include "libxr.hpp"
 #include "main.h"
+#include "stm32_flash.hpp"
+#include "stm32_gpio.hpp"
 #include "stm32_power.hpp"
+#include "stm32_pwm.hpp"
+#include "stm32_spi.hpp"
 #include "stm32_timebase.hpp"
+#include "stm32_uart.hpp"
+#include "xrobot_main.hpp"
 
 using namespace LibXR;
 
 /* User Code Begin 1 */
+#include "Device/BSP/BMI088/bsp_bmi088.h"
+#include "Device/BSP/BMI088/bsp_bmi088_config.h"
 /* User Code End 1 */
+
+extern SPI_HandleTypeDef hspi2;
+extern TIM_HandleTypeDef htim3;
+extern UART_HandleTypeDef huart1;
+
+// DMA buffers (STM32H723VG: D-cache, 32-byte lines)
+alignas(32) static uint8_t spi2_rx_buf[32];
+alignas(32) static uint8_t spi2_tx_buf[32];
+alignas(32) static uint8_t usart1_rx_buf[128] __attribute__((section(".dma_uart")));
+alignas(32) static uint8_t usart1_tx_buf[512] __attribute__((section(".dma_uart")));
 
 extern "C" void app_main(void)
 {
@@ -22,10 +41,55 @@ extern "C" void app_main(void)
   PlatformInit();
   static STM32PowerManager power_manager;
 
+  // GPIO
+  static STM32GPIO imu_accl_cs(imu_accl_cs_GPIO_Port, imu_accl_cs_Pin);
+  static STM32GPIO imu_gyro_cs(imu_gyro_cs_GPIO_Port, imu_gyro_cs_Pin);
+  static STM32GPIO imu_accl_int(imu_accl_int_GPIO_Port, imu_accl_int_Pin, EXTI15_10_IRQn);
+  static STM32GPIO imu_gyro_int(imu_gyro_int_GPIO_Port, imu_gyro_int_Pin, EXTI15_10_IRQn);
+
+  // PWM
+  static STM32PWM pwm_tim3_ch4(&htim3, TIM_CHANNEL_4, false);
+
+  // SPI, UART
+  static STM32SPI spi2(&hspi2, spi2_rx_buf, spi2_tx_buf, UINT32_MAX);
+  static STM32UART usart1(&huart1, usart1_rx_buf, usart1_tx_buf, 5);
+
+  // Terminal on usart1
+  STDIO::read_ = usart1.read_port_;
+  STDIO::write_ = usart1.write_port_;
+  static RamFS ramfs("XRobot");
+  static Terminal<128, 96, 5, 5> terminal(ramfs);
+  static Thread term_thread;
+  term_thread.Create(&terminal, terminal.ThreadFun, "terminal", 3072,
+                     Thread::Priority::LOW);
+
+  // Flash and database
+  static STM32Flash flash(FLASH_REGIONS, FLASH_REGION_NUMBER);
+  static DatabaseRaw<STM32Flash::MIN_WRITE_SIZE> database(flash);
+
+  // Hardware registration
+  XR_REGISTER(power_manager, LibXR::PowerManager);
+
+  XR_REGISTER(imu_accl_cs, LibXR::GPIO);
+  XR_REGISTER(imu_gyro_cs, LibXR::GPIO);
+  XR_REGISTER(imu_accl_int, LibXR::GPIO);
+  XR_REGISTER(imu_gyro_int, LibXR::GPIO);
+
+  XR_REGISTER(pwm_tim3_ch4, LibXR::PWM);
+
+  XR_REGISTER(spi2, LibXR::SPI);
+
+  XR_REGISTER(usart1, LibXR::UART);
+
+  XR_REGISTER(ramfs, LibXR::RamFS);
+
+  XR_REGISTER(terminal, LibXR::Terminal<128, 96, 5, 5>);
+
+  XR_REGISTER(database, LibXR::Database);
+
   /* User Code Begin 3 */
-  while (true)
-  {
-    Thread::Sleep(UINT32_MAX);
-  }
+  frame_cdc::Bmi088Runtime bmi088_runtime(pwm_tim3_ch4, ramfs, frame_cdc::imu_heater_enabled);
+  XR_REGISTER(bmi088_runtime, LibXR::PWM);
   /* User Code End 3 */
+  XROBOT_MAIN();
 }

@@ -1,14 +1,28 @@
 generator: 6.0.1
-terminal_source: ''
+terminal_source: usart1
 software_timer:
   priority: 2
-  stack_depth: 1024
+  stack_depth: 2048
+SPI:
+  spi2:
+    tx_buffer_size: 32
+    rx_buffer_size: 32
+    dma_section: ''
+USART:
+  usart1:
+    tx_buffer_size: 512
+    rx_buffer_size: 128
+    dma_section: .dma_uart
+    tx_queue_size: 5
 Terminal:
-  read_buff_size: 32
-  max_line_size: 32
+  read_buff_size: 128
+  max_line_size: 96
   max_arg_number: 5
   max_history_number: 5
+  run_as_thread: true
+  thread_stack_depth: 3072
+  thread_priority: 1
 database:
-  enable: false
+  enable: true
   block_size: auto
 SYSTEM: None

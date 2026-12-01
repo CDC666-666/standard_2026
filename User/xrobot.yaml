@@ -1,0 +1,42 @@
+modules:
+  - module: xrobot-org/BMI088
+    id: bmi088
+    args:
+      - accl_cs: imu_accl_cs
+      - gyro_cs: imu_gyro_cs
+      - gyro_int: imu_gyro_int
+      - spi: spi2
+      - heater_pwm: bmi088_runtime
+      - database: database
+      - ramfs: ramfs
+      - param:
+          gyro_freq: BMI088::GyroFreq::GYRO_200HZ_BW23HZ
+          accl_freq: BMI088::AcclFreq::ACCL_200HZ
+          gyro_range: BMI088::GyroRange::DEG_500DPS
+          accl_range: BMI088::AcclRange::ACCL_6G
+          rotation: '{1.0f, 0.0f, 0.0f, 0.0f}'
+          pid_param:
+            k: 1.0f
+            p: 0.02f
+            i: 0.0f
+            d: 0.0f
+            i_limit: 0.0f
+            out_limit: 0.25f
+            cycle: false
+          gyro_topic_name: "imu_gyro"
+          accl_topic_name: "imu_accl"
+          target_temperature: 40
+          task_stack_depth: 4096
+  - module: xrobot-org/MadgwickAHRS
+    id: ahrs
+    args:
+      - ramfs: ramfs
+      - param:
+          beta: 0.05f
+          gyro_topic_name: "imu_gyro"
+          accl_topic_name: "imu_accl"
+          quaternion_topic_name: "ahrs_quaternion"
+          euler_topic_name: "ahrs_euler"
+          task_stack_depth: 4096
+settings:
+  monitor_sleep_ms: 1000
