@@ -3,8 +3,10 @@
 #include <cstring>
 
 #include "Device/BSP/BMI088/bsp_bmi088_contract.h"
+#include "FreeRTOS.h"
 #include "libxr.hpp"
 #include "message.hpp"
+#include "task.h"
 #include "timebase.hpp"
 #include "transform.hpp"
 
@@ -89,6 +91,7 @@ int Bmi088Runtime::Command(Bmi088Runtime* self, int argc, char** argv) {
   self->mutex_.Unlock();
   LibXR::STDIO::Printf<"imu heater_on (continuous, max 25%%) | imu heater_off | imu status\r\n">();
   LibXR::STDIO::Printf<"code_enabled=%d heater_permission=%d request=%.3f applied=%.3f fresh=%d fault=%d temperature=%.3f cutoff=45C\r\n">(static_cast<int>(code_enabled), static_cast<int>(armed), requested, applied, static_cast<int>(fresh), static_cast<int>(fault), temperature);
+  LibXR::STDIO::Printf<"rtos_free_heap=%u terminal_stack_free_words=%u\r\n">(static_cast<unsigned int>(xPortGetFreeHeapSize()), static_cast<unsigned int>(uxTaskGetStackHighWaterMark(nullptr)));
   return 0;
 }
 

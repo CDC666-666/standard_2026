@@ -23,6 +23,7 @@ using namespace LibXR;
 
 extern SPI_HandleTypeDef hspi2;
 extern TIM_HandleTypeDef htim3;
+extern TIM_HandleTypeDef htim6;
 extern UART_HandleTypeDef huart1;
 
 // DMA buffers (STM32H723VG: D-cache, 32-byte lines)
@@ -37,8 +38,8 @@ extern "C" void app_main(void)
   /* User Code End 2 */
 
   // Timebase and platform
-  static STM32Timebase timebase;
-  PlatformInit();
+  static STM32TimerTimebase timebase(&htim6);
+  PlatformInit(static_cast<uint32_t>(Thread::Priority::MEDIUM), 2048);
   static STM32PowerManager power_manager;
 
   // GPIO

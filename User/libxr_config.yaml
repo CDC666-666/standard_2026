@@ -25,4 +25,4 @@ Terminal:
 database:
   enable: true
   block_size: auto
-SYSTEM: None
+SYSTEM: FreeRTOS
