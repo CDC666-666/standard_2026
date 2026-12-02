@@ -27,8 +27,8 @@ extern TIM_HandleTypeDef htim6;
 extern UART_HandleTypeDef huart1;
 
 // DMA buffers (STM32H723VG: D-cache, 32-byte lines)
-alignas(32) static uint8_t spi2_rx_buf[32];
-alignas(32) static uint8_t spi2_tx_buf[32];
+alignas(32) static uint8_t spi2_rx_buf[32] __attribute__((section(".dma_spi")));
+alignas(32) static uint8_t spi2_tx_buf[32] __attribute__((section(".dma_spi")));
 alignas(32) static uint8_t usart1_rx_buf[128] __attribute__((section(".dma_uart")));
 alignas(32) static uint8_t usart1_tx_buf[512] __attribute__((section(".dma_uart")));
 
@@ -52,7 +52,7 @@ extern "C" void app_main(void)
   static STM32PWM pwm_tim3_ch4(&htim3, TIM_CHANNEL_4, false);
 
   // SPI, UART
-  static STM32SPI spi2(&hspi2, spi2_rx_buf, spi2_tx_buf, UINT32_MAX);
+  static STM32SPI spi2(&hspi2, spi2_rx_buf, spi2_tx_buf, 3);
   static STM32UART usart1(&huart1, usart1_rx_buf, usart1_tx_buf, 5);
 
   // Terminal on usart1

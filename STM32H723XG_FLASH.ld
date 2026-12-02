@@ -220,6 +220,17 @@ SECTIONS
     . = ALIGN(32);
   } >RAM_D2
 
+  /* SPI2 DMA1/2 staging buffers; keep each cache line isolated from DTCM. */
+  .dma_spi (NOLOAD) : ALIGN(32)
+  {
+    __dma_spi_start__ = .;
+    KEEP(*(.dma_spi .dma_spi.*))
+    . = ALIGN(32);
+    __dma_spi_end__ = .;
+  } >RAM_D2
+  ASSERT((__dma_spi_start__ % 32) == 0, "SPI DMA alignment")
+  ASSERT(__dma_spi_end__ <= ORIGIN(RAM_D2) + LENGTH(RAM_D2), "SPI DMA SRAM overflow")
+
   .bss (NOLOAD) : ALIGN(4)
   {
     *(.bss)

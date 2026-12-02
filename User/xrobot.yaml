@@ -10,10 +10,10 @@ modules:
       - database: database
       - ramfs: ramfs
       - param:
-          gyro_freq: BMI088::GyroFreq::GYRO_200HZ_BW23HZ
-          accl_freq: BMI088::AcclFreq::ACCL_200HZ
-          gyro_range: BMI088::GyroRange::DEG_500DPS
-          accl_range: BMI088::AcclRange::ACCL_6G
+          gyro_freq: BMI088::GyroFreq::GYRO_2000HZ_BW230HZ
+          accl_freq: BMI088::AcclFreq::ACCL_1600HZ
+          gyro_range: BMI088::GyroRange::DEG_2000DPS
+          accl_range: BMI088::AcclRange::ACCL_24G
           rotation: '{1.0f, 0.0f, 0.0f, 0.0f}'
           pid_param:
             k: 1.0f
