@@ -17,16 +17,17 @@ modules:
           rotation: '{1.0f, 0.0f, 0.0f, 0.0f}'
           pid_param:
             k: 1.0f
-            p: 0.02f
-            i: 0.0f
+            p: 0.005f
+            i: 0.0002f
             d: 0.0f
-            i_limit: 0.0f
+            i_limit: 250.0f
             out_limit: 0.25f
             cycle: false
           gyro_topic_name: "imu_gyro"
           accl_topic_name: "imu_accl"
           target_temperature: 40
           task_stack_depth: 4096
+          temperature_topic_name: "imu_temperature"
   - module: xrobot-org/MadgwickAHRS
     id: ahrs
     args:

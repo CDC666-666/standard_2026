@@ -10,7 +10,7 @@
 
 namespace frame_cdc {
 // 构造门控与观察线程；输入真实硬件和命令目录。
-Bmi088Runtime::Bmi088Runtime(LibXR::PWM& hardware, LibXR::RamFS& ramfs, bool heater_enabled) : hardware_(hardware), command_file_(LibXR::RamFS::CreateFile("imu", Command, this)), heater_startup_(heater_enabled) {
+Bmi088Runtime::Bmi088Runtime(LibXR::PWM& hardware, LibXR::RamFS& ramfs, bool heater_enabled) : hardware_(hardware), command_file_(LibXR::RamFS::CreateFile("imu", Command, this)), heater_gate_(heater_enabled) {
   ramfs.Add(command_file_);
   guard_thread_.Create(this, Guard, "heater_guard", 2048, LibXR::Thread::Priority::HIGH);
   observer_thread_.Create(this, Observe, "imu_output", 4096, LibXR::Thread::Priority::LOW);
@@ -20,14 +20,17 @@ Bmi088Runtime::Bmi088Runtime(LibXR::PWM& hardware, LibXR::RamFS& ramfs, bool hea
 LibXR::ErrorCode Bmi088Runtime::SetDutyCycle(float value) {
   mutex_.Lock();
   const auto now = static_cast<uint32_t>(LibXR::Timebase::GetMilliseconds());
-  if (!heater_startup_.enabled() || !HeaterLeaseValid(armed_, now, armed_at_) || !std::isfinite(value)) {
-    armed_ = false;
-  }
   requested_duty_ = value;
-  applied_duty_ = LimitHeaterDuty(value, armed_, data_fresh_ && now - data_checked_at_ < 50);
+  applied_duty_ = heater_gate_.Apply(now, value);
   const auto result = hardware_.SetDutyCycle(applied_duty_);
+  if (result != LibXR::ErrorCode::OK) {
+    heater_gate_.Trip();
+    applied_duty_ = 0;
+    hardware_.SetDutyCycle(0);
+  }
+  const bool permitted = heater_gate_.armed();
   mutex_.Unlock();
-  return result;
+  return result == LibXR::ErrorCode::OK && !permitted ? LibXR::ErrorCode::STATE_ERR : result;
 }
 
 // 透传官方 PWM 配置到真实硬件并返回结果。
@@ -52,9 +55,8 @@ LibXR::ErrorCode Bmi088Runtime::Enable() {
 // 撤销许可并停止真实 PWM，返回硬件状态。
 LibXR::ErrorCode Bmi088Runtime::Disable() {
   mutex_.Lock();
-  armed_ = false;
+  heater_gate_.Off();
   applied_duty_ = 0;
-  heater_startup_.Cancel();
   const auto result = hardware_.Disable();
   mutex_.Unlock();
   return result;
@@ -64,25 +66,29 @@ LibXR::ErrorCode Bmi088Runtime::Disable() {
 int Bmi088Runtime::Command(Bmi088Runtime* self, int argc, char** argv) {
   self->mutex_.Lock();
   if (argc == 2 && std::strcmp(argv[1], "heater_on") == 0) {
-    self->armed_at_ = static_cast<uint32_t>(LibXR::Timebase::GetMilliseconds());
-    self->heater_startup_.Cancel();
-    self->armed_ = self->heater_startup_.enabled() && self->data_fresh_;
+    const auto now = static_cast<uint32_t>(LibXR::Timebase::GetMilliseconds());
+    if (!self->heater_gate_.Arm(now)) {
+      self->mutex_.Unlock();
+      LibXR::STDIO::Printf<"heater_on rejected: check fresh data, temperature <=42C and code enable\r\n">();
+      return -1;
+    }
   } else if (argc == 2 && std::strcmp(argv[1], "heater_off") == 0) {
-    self->armed_ = false;
-    self->heater_startup_.Cancel();
+    self->heater_gate_.Off();
     self->applied_duty_ = 0;
     const auto result = self->hardware_.SetDutyCycle(0);
     self->mutex_.Unlock();
     return result == LibXR::ErrorCode::OK ? 0 : -1;
   }
-  const bool code_enabled = self->heater_startup_.enabled();
-  const bool armed = self->armed_;
-  const bool fresh = self->data_fresh_;
+  const bool code_enabled = self->heater_gate_.enabled();
+  const bool armed = self->heater_gate_.armed();
+  const bool fault = self->heater_gate_.fault();
+  const float temperature = self->heater_gate_.temperature();
+  const bool fresh = self->heater_gate_.fresh();
   const float requested = self->requested_duty_;
   const float applied = self->applied_duty_;
   self->mutex_.Unlock();
-  LibXR::STDIO::Printf<"imu heater_on (185s, max 25%%) | imu heater_off | imu status\r\n">();
-  LibXR::STDIO::Printf<"code_enabled=%d heater_permission=%d request=%.3f applied=%.3f raw_fresh=%d (no temperature interlock)\r\n">(static_cast<int>(code_enabled), static_cast<int>(armed), requested, applied, static_cast<int>(fresh));
+  LibXR::STDIO::Printf<"imu heater_on (continuous, max 25%%) | imu heater_off | imu status\r\n">();
+  LibXR::STDIO::Printf<"code_enabled=%d heater_permission=%d request=%.3f applied=%.3f fresh=%d fault=%d temperature=%.3f cutoff=45C\r\n">(static_cast<int>(code_enabled), static_cast<int>(armed), requested, applied, static_cast<int>(fresh), static_cast<int>(fault), temperature);
   return 0;
 }
 
@@ -91,8 +97,7 @@ void Bmi088Runtime::Guard(Bmi088Runtime* self) {
   while (true) {
     self->mutex_.Lock();
     const auto now = static_cast<uint32_t>(LibXR::Timebase::GetMilliseconds());
-    if (!self->heater_startup_.enabled() || !HeaterLeaseValid(self->armed_, now, self->armed_at_) || !self->data_fresh_ || now - self->data_checked_at_ >= 50) {
-      self->armed_ = false;
+    if (!self->heater_gate_.Check(now)) {
       self->applied_duty_ = 0;
       REQUIRE(self->hardware_.SetDutyCycle(0) == LibXR::ErrorCode::OK);
     }
@@ -105,17 +110,21 @@ void Bmi088Runtime::Guard(Bmi088Runtime* self) {
 void Bmi088Runtime::Observe(Bmi088Runtime* self) {
   LibXR::Topic::ASyncSubscriber<Eigen::Matrix<float, 3, 1>> accl("imu_accl");
   LibXR::Topic::ASyncSubscriber<Eigen::Matrix<float, 3, 1>> gyro("imu_gyro");
+  LibXR::Topic::ASyncSubscriber<float> temperature_sub("imu_temperature");
   LibXR::Topic::ASyncSubscriber<LibXR::Quaternion<float>> quat("ahrs_quaternion");
   Eigen::Matrix<double, 3, 1> a = Eigen::Matrix<double, 3, 1>::Zero();
   Eigen::Matrix<double, 3, 1> g = Eigen::Matrix<double, 3, 1>::Zero();
   LibXR::Quaternion<float> q;
   LibXR::MicrosecondTimestamp ta = 0, tg = 0, tq = 0;
-  bool seen_a = false, seen_g = false, seen_q = false;
+  bool seen_a = false, seen_g = false, seen_q = false, seen_temperature = false;
+  float temperature = 0;
+  LibXR::MicrosecondTimestamp temperature_time = 0;
   uint32_t last_print = 0;
   uint64_t interval = 0;  // us, most recent AHRS sample interval
   accl.StartWaiting();
   gyro.StartWaiting();
   quat.StartWaiting();
+  temperature_sub.StartWaiting();
   while (true) {
     if (accl.Available()) {
       a = (accl.GetData().template cast<double>() * 9.80665).eval();
@@ -137,21 +146,21 @@ void Bmi088Runtime::Observe(Bmi088Runtime* self) {
       seen_q = true;
       quat.StartWaiting();
     }
+    if (temperature_sub.Available()) {
+      temperature = temperature_sub.GetData();
+      temperature_time = temperature_sub.GetTimestamp();
+      seen_temperature = true;
+      temperature_sub.StartWaiting();
+    }
     const auto now = LibXR::Timebase::GetMicroseconds();
     const auto age_a = (now - ta).ToMicrosecond();
     const auto age_g = (now - tg).ToMicrosecond();
     const auto age_q = (now - tq).ToMicrosecond();
     const bool raw_fresh = seen_a && seen_g && age_a < 50000 && age_g < 50000 && a.allFinite() && g.allFinite();
     self->mutex_.Lock();
-    self->data_fresh_ = raw_fresh;
-    if (self->heater_startup_.TakeRequest(raw_fresh)) {
-      self->armed_at_ = static_cast<uint32_t>(LibXR::Timebase::GetMilliseconds());
-      self->armed_ = true;
-    }
-    if (!raw_fresh) {
-      self->armed_ = false;
-    }
-    self->data_checked_at_ = static_cast<uint32_t>(LibXR::Timebase::GetMilliseconds());
+    const bool temperature_fresh = seen_temperature && (now - temperature_time).ToMicrosecond() < 50000;
+    self->heater_gate_.Observe(static_cast<uint32_t>(LibXR::Timebase::GetMilliseconds()),
+                               raw_fresh && temperature_fresh, seen_temperature, temperature);
     self->mutex_.Unlock();
     const auto attitude = ToDisplayAttitude(q.w(), q.x(), q.y(), q.z());
     const bool valid = raw_fresh && seen_q && age_q < 50000 && attitude.valid && interval > 0 && interval < 50000;

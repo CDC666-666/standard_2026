@@ -69,4 +69,5 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
 # Add LibXR
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/VerifyAhrsPatch.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/VerifyBmi088Patch.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/LibXR.CMake)

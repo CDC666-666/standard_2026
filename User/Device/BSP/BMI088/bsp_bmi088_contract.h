@@ -50,13 +50,85 @@ class HeaterStartupGate {
   bool pending_ = true;
 };
 
-// 输入毫秒时钟及许可时间（模 2^32），输出 185 秒许可是否仍有效。
-inline bool HeaterLeaseValid(bool armed, uint32_t now, uint32_t armed_at) {
-  return armed && static_cast<uint32_t>(now - armed_at) < 185000;
-}
 // 输入硬件请求、许可及数据新鲜状态；输出门控占空比（0..0.25）。
 inline float LimitHeaterDuty(float requested, bool permitted, bool fresh) {
   return permitted && fresh && std::isfinite(requested) ? std::clamp(requested, 0.0f, 0.25f) : 0.0f;
 }
+
+// 持续恒温许可：异常锁定；仅显式 heater_on 且温度降至42°C以下才能恢复。
+// now 为模2^32毫秒；50ms数据心跳、200ms控制请求心跳均需持续更新。
+class HeaterSafetyGate {
+ public:
+  explicit HeaterSafetyGate(bool enabled) : startup_(enabled) {}
+  void Trip() {
+    armed_ = false;
+    fault_ = true;
+    startup_.Cancel();
+  }
+  void Off() {
+    armed_ = false;
+    startup_.Cancel();
+  }
+  bool Healthy(uint32_t now) const {
+    return fresh_ && static_cast<uint32_t>(now - checked_at_) < 50 &&
+           std::isfinite(temperature_) && temperature_ >= -40.0f && temperature_ < 45.0f;
+  }
+  void Observe(uint32_t now, bool fresh, bool temperature_seen, float temperature) {
+    Check(now);
+    fresh_ = fresh && temperature_seen;
+    temperature_ = temperature;
+    checked_at_ = now;
+    if (enabled() && temperature_seen &&
+        (!std::isfinite(temperature) || temperature < -40.0f || temperature >= 45.0f)) {
+      Trip();
+    }
+    if (armed_ && !Healthy(now)) {
+      Trip();
+    }
+    if (!fault_ && startup_.TakeRequest(Healthy(now))) {
+      armed_ = true;
+      requested_at_ = now;
+    }
+  }
+  bool Arm(uint32_t now) {
+    startup_.Cancel();
+    if (!enabled() || !Healthy(now) || temperature_ > 42.0f) {
+      return false;
+    }
+    fault_ = false;
+    armed_ = true;
+    requested_at_ = now;
+    return true;
+  }
+  bool Check(uint32_t now) {
+    if (armed_ && (!enabled() || !Healthy(now) ||
+                   static_cast<uint32_t>(now - requested_at_) >= 200)) {
+      Trip();
+    }
+    return armed_ && !fault_;
+  }
+  float Apply(uint32_t now, float requested) {
+    Check(now);  // 检查旧请求心跳，再接收新请求，不能由迟到请求自动复位。
+    if (!std::isfinite(requested)) {
+      Trip();
+    }
+    requested_at_ = now;
+    return LimitHeaterDuty(requested, armed_ && !fault_, Healthy(now));
+  }
+  bool enabled() const { return startup_.enabled(); }
+  bool armed() const { return armed_; }
+  bool fault() const { return fault_; }
+  bool fresh() const { return fresh_; }
+  float temperature() const { return temperature_; }
+
+ private:
+  HeaterStartupGate startup_;
+  bool armed_ = false;
+  bool fault_ = false;
+  bool fresh_ = false;
+  float temperature_ = 0;
+  uint32_t checked_at_ = 0;
+  uint32_t requested_at_ = 0;
+};
 }  // namespace frame_cdc
 #endif

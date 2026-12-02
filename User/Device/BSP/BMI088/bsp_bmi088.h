@@ -12,7 +12,7 @@
 #include "thread.hpp"
 
 namespace frame_cdc {
-// 借用真实 PWM 与 RamFS；在 app_main 生命周期内提供限时加热和观测输出。
+// 借用真实 PWM 与 RamFS；提供持续恒温许可、异常锁定和观测输出。
 // 跨任务 PWM/命令通过 mutex 串行化，禁止从 ISR 调用。
 class Bmi088Runtime final : public LibXR::PWM {
  public:
@@ -33,20 +33,16 @@ class Bmi088Runtime final : public LibXR::PWM {
  private:
   // 输入终端参数；改变许可或打印使用说明，返回命令结果。
   static int Command(Bmi088Runtime* self, int argc, char** argv);
-  // 每 10 ms 强制检查许可；到期将真实 PWM 归零。
+  // 每 10 ms 检查数据/温控心跳；异常将真实 PWM 归零并锁定。
   static void Guard(Bmi088Runtime* self);
   // 订阅官方消息，每 200 ms 输出时间、SI 数据和有效状态。
   static void Observe(Bmi088Runtime* self);
   LibXR::PWM& hardware_;
   LibXR::RamFS::File command_file_;  // RamFS 借用节点，随本对象常驻。
   LibXR::Mutex mutex_;
-  HeaterStartupGate heater_startup_;
-  bool armed_ = false;
-  bool data_fresh_ = false;
-  uint32_t data_checked_at_ = 0;  // HAL milliseconds, observer heartbeat
+  HeaterSafetyGate heater_gate_;
   float requested_duty_ = 0;
   float applied_duty_ = 0;
-  uint32_t armed_at_ = 0;  // HAL milliseconds, modulo 2^32
   LibXR::Thread guard_thread_;
   LibXR::Thread observer_thread_;
 };

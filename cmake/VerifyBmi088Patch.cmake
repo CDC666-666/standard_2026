@@ -1,0 +1,11 @@
+# Keep the recorded local temperature/sampling delta across xrobot setup.
+set(bmi088_header "${CMAKE_CURRENT_SOURCE_DIR}/Modules/xrobot-org/BMI088/BMI088.hpp")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${bmi088_header}")
+file(READ "${bmi088_header}" bmi088_text)
+string(REPLACE "\r\n" "\n" bmi088_text "${bmi088_text}")
+string(SHA256 bmi088_digest "${bmi088_text}")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../tools/patches/bmi088-continuous-temperature.sha256" bmi088_expected)
+string(STRIP "${bmi088_expected}" bmi088_expected)
+if(NOT bmi088_digest STREQUAL bmi088_expected)
+    message(FATAL_ERROR "BMI088 continuous-temperature patch missing or changed. Run python ../tools/apply_bmi088_temperature_patch.py and xrobot gen; inspect unexpected changes.")
+endif()
