@@ -1,4 +1,19 @@
 modules:
+  - module: QDU-Robomaster/CMD
+    id: cmd
+    args:
+      - mode: CMD::Mode::CMD_OP_CTRL
+      - chassis_cmd_topic_name: "chassis_cmd"
+      - gimbal_cmd_topic_name: "gimbal_cmd"
+      - launcher_cmd_topic_name: "launcher_cmd"
+  - module: QDU-Robomaster/DR16
+    id: dr16
+    args:
+      - uart: uart5
+      - cmd: cmd
+      - param:
+          task_stack_depth_uart: 1536
+          thread_priority_uart: LibXR::Thread::Priority::MEDIUM
   - module: xrobot-org/BMI088
     id: bmi088
     args:

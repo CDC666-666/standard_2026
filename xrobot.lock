@@ -3,6 +3,8 @@ version: 1
 requests:
 - id: QDU-Robomaster/DMMotor
   ref: same-or-dev
+- id: QDU-Robomaster/DR16
+  ref: same-or-dev
 - id: QDU-Robomaster/RMMotor
   ref: same-or-dev
 - id: xrobot-org/BMI088
@@ -10,6 +12,13 @@ requests:
 - id: xrobot-org/MadgwickAHRS
   ref: same-or-dev
 modules:
+  QDU-Robomaster/CMD:
+    repo: https://github.com/QDU-Robomaster/CMD.git
+    source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: master
+    ref_kind: branch
+    commit: 37b7700e9cce3ee74601d9fdcb67961792a21359
   QDU-Robomaster/DMMotor:
     repo: https://github.com/QDU-Robomaster/DMMotor.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
@@ -17,6 +26,13 @@ modules:
     resolved_ref: master
     ref_kind: branch
     commit: 7f1dc12abc8b05993671befcb8f1bba694755f5b
+  QDU-Robomaster/DR16:
+    repo: https://github.com/QDU-Robomaster/DR16.git
+    source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: dev
+    ref_kind: branch
+    commit: 4eedae8f49954ba676db21b63370a27410d10fa4
   QDU-Robomaster/Motor:
     repo: https://github.com/QDU-Robomaster/Motor.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml

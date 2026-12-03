@@ -231,6 +231,17 @@ SECTIONS
   ASSERT((__dma_spi_start__ % 32) == 0, "SPI DMA alignment")
   ASSERT(__dma_spi_end__ <= ORIGIN(RAM_D2) + LENGTH(RAM_D2), "SPI DMA SRAM overflow")
 
+  /* UART5 DBUS RX must be accessible to DMA1, outside DTCM. */
+  .dma_dbus (NOLOAD) : ALIGN(32)
+  {
+    __dma_dbus_start__ = .;
+    KEEP(*(.dma_dbus .dma_dbus.*))
+    . = ALIGN(32);
+    __dma_dbus_end__ = .;
+  } >RAM_D2
+  ASSERT((__dma_dbus_start__ % 32) == 0, "DBUS DMA alignment")
+  ASSERT(__dma_dbus_end__ <= ORIGIN(RAM_D2) + LENGTH(RAM_D2), "DBUS DMA SRAM overflow")
+
   .bss (NOLOAD) : ALIGN(4)
   {
     *(.bss)

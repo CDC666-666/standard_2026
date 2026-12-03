@@ -29,10 +29,12 @@ extern SPI_HandleTypeDef hspi2;
 extern TIM_HandleTypeDef htim3;
 extern TIM_HandleTypeDef htim6;
 extern UART_HandleTypeDef huart1;
+extern UART_HandleTypeDef huart5;
 
 // DMA buffers (STM32H723VG: D-cache, 32-byte lines)
 alignas(32) static uint8_t spi2_rx_buf[32] __attribute__((section(".dma_spi")));
 alignas(32) static uint8_t spi2_tx_buf[32] __attribute__((section(".dma_spi")));
+alignas(32) static uint8_t uart5_rx_buf[256] __attribute__((section(".dma_dbus")));
 alignas(32) static uint8_t usart1_rx_buf[128] __attribute__((section(".dma_uart")));
 alignas(32) static uint8_t usart1_tx_buf[512] __attribute__((section(".dma_uart")));
 
@@ -57,6 +59,7 @@ extern "C" void app_main(void)
 
   // SPI, UART, CAN
   static STM32SPI spi2(&hspi2, spi2_rx_buf, spi2_tx_buf, 3);
+  static STM32UART uart5(&huart5, uart5_rx_buf, {nullptr, 0}, 1);
   static STM32UART usart1(&huart1, usart1_rx_buf, usart1_tx_buf, 5);
   static STM32CANFD fdcan1(&hfdcan1, 8);
   LibXR::CAN& can1 = fdcan1;
@@ -90,6 +93,7 @@ extern "C" void app_main(void)
 
   XR_REGISTER(spi2, LibXR::SPI);
 
+  XR_REGISTER(uart5, LibXR::UART);
   XR_REGISTER(usart1, LibXR::UART);
 
   XR_REGISTER(ramfs, LibXR::RamFS);

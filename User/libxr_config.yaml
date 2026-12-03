@@ -15,6 +15,11 @@ USART:
     rx_buffer_size: 128
     dma_section: .dma_uart
     tx_queue_size: 5
+  uart5:
+    tx_buffer_size: 128
+    rx_buffer_size: 256
+    dma_section: .dma_dbus
+    tx_queue_size: 1
 Terminal:
   read_buff_size: 128
   max_line_size: 96
