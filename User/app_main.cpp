@@ -18,6 +18,7 @@
 using namespace LibXR;
 
 /* User Code Begin 1 */
+#include "ramfs.hpp"
 #include "Device/BSP/BMI088/bsp_bmi088.h"
 #include "Device/BSP/BMI088/bsp_bmi088_config.h"
 /* User Code End 1 */
@@ -35,7 +36,7 @@ extern UART_HandleTypeDef huart5;
 alignas(32) static uint8_t spi2_rx_buf[32] __attribute__((section(".dma_spi")));
 alignas(32) static uint8_t spi2_tx_buf[32] __attribute__((section(".dma_spi")));
 alignas(32) static uint8_t uart5_rx_buf[256] __attribute__((section(".dma_dbus")));
-alignas(32) static uint8_t usart1_rx_buf[128] __attribute__((section(".dma_uart")));
+alignas(32) static uint8_t usart1_rx_buf[512] __attribute__((section(".dma_uart")));
 alignas(32) static uint8_t usart1_tx_buf[512] __attribute__((section(".dma_uart")));
 
 extern "C" void app_main(void)
@@ -68,14 +69,6 @@ extern "C" void app_main(void)
   static STM32CANFD fdcan3(&hfdcan3, 8);
   LibXR::CAN& can3 = fdcan3;
 
-  // Terminal on usart1
-  STDIO::read_ = usart1.read_port_;
-  STDIO::write_ = usart1.write_port_;
-  static RamFS ramfs("XRobot");
-  static Terminal<128, 96, 5, 5> terminal(ramfs);
-  static Thread term_thread;
-  term_thread.Create(&terminal, terminal.ThreadFun, "terminal", 3072,
-                     Thread::Priority::LOW);
 
   // Flash and database
   static STM32Flash flash(FLASH_REGIONS, FLASH_REGION_NUMBER);
@@ -96,10 +89,6 @@ extern "C" void app_main(void)
   XR_REGISTER(uart5, LibXR::UART);
   XR_REGISTER(usart1, LibXR::UART);
 
-  XR_REGISTER(ramfs, LibXR::RamFS);
-
-  XR_REGISTER(terminal, LibXR::Terminal<128, 96, 5, 5>);
-
   XR_REGISTER(can1, LibXR::CAN);
   XR_REGISTER(can2, LibXR::CAN);
   XR_REGISTER(can3, LibXR::CAN);
@@ -111,6 +100,8 @@ extern "C" void app_main(void)
   XR_REGISTER(database, LibXR::Database);
 
   /* User Code Begin 3 */
+  LibXR::RamFS ramfs("XRobot");
+  XR_REGISTER(ramfs, LibXR::RamFS);
   frame_cdc::Bmi088Runtime bmi088_runtime(pwm_tim3_ch4, ramfs, frame_cdc::imu_heater_enabled);
   XR_REGISTER(bmi088_runtime, LibXR::PWM);
   /* User Code End 3 */

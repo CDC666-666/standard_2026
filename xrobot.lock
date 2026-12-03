@@ -5,6 +5,8 @@ requests:
   ref: same-or-dev
 - id: QDU-Robomaster/DR16
   ref: same-or-dev
+- id: QDU-Robomaster/Referee
+  ref: same-or-dev
 - id: QDU-Robomaster/RMMotor
   ref: same-or-dev
 - id: xrobot-org/BMI088
@@ -47,6 +49,13 @@ modules:
     resolved_ref: master
     ref_kind: branch
     commit: e9d5fa3748cd984777a9fabdce40062d610660b2
+  QDU-Robomaster/Referee:
+    repo: https://github.com/QDU-Robomaster/Referee.git
+    source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: master
+    ref_kind: branch
+    commit: 79f8e5ca0afb56eaf2554d760eef67d067bca504
   xrobot-org/BMI088:
     repo: https://github.com/xrobot-org/BMI088.git
     source: https://xrobot.work/xrobot-modules/index.yaml

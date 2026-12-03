@@ -1,5 +1,5 @@
 generator: 6.0.1
-terminal_source: usart1
+terminal_source: ""
 software_timer:
   priority: 2
   stack_depth: 2048
@@ -12,7 +12,7 @@ SPI:
 USART:
   usart1:
     tx_buffer_size: 512
-    rx_buffer_size: 128
+    rx_buffer_size: 512
     dma_section: .dma_uart
     tx_queue_size: 5
   uart5:
@@ -20,14 +20,6 @@ USART:
     rx_buffer_size: 256
     dma_section: .dma_dbus
     tx_queue_size: 1
-Terminal:
-  read_buff_size: 128
-  max_line_size: 96
-  max_arg_number: 5
-  max_history_number: 5
-  run_as_thread: true
-  thread_stack_depth: 3072
-  thread_priority: 1
 database:
   enable: true
   block_size: auto
@@ -39,3 +31,8 @@ FDCAN:
     queue_size: 8
   fdcan3:
     queue_size: 8
+Terminal:
+  read_buff_size: 32
+  max_line_size: 32
+  max_arg_number: 5
+  max_history_number: 5

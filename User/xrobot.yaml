@@ -14,6 +14,19 @@ modules:
       - param:
           task_stack_depth_uart: 1536
           thread_priority_uart: LibXR::Thread::Priority::MEDIUM
+  - module: QDU-Robomaster/Referee
+    id: ref
+    args:
+      - uart: usart1
+      - cmd: nullptr
+      - param:
+          task_stack_depth_uart: 1536
+          baudrate: 115200
+          referee_chassis_tp_name: "chassis_ref"
+          referee_launcher_tp_name: "launcher_ref"
+          referee_robot_game_tp_name: "robot_game_ref"
+          referee_radar_tp_name: "radar_ref"
+          thread_priority_uart: LibXR::Thread::Priority::MEDIUM
   - module: xrobot-org/BMI088
     id: bmi088
     args:

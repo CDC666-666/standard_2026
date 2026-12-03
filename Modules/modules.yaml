@@ -5,3 +5,4 @@ modules:
 - QDU-Robomaster/DMMotor@same-or-dev
 - QDU-Robomaster/RMMotor@same-or-dev
 - QDU-Robomaster/DR16@same-or-dev
+- QDU-Robomaster/Referee@same-or-dev
