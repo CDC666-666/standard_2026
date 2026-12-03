@@ -5,6 +5,7 @@
 #include "flash_map.hpp"
 #include "libxr.hpp"
 #include "main.h"
+#include "stm32_canfd.hpp"
 #include "stm32_flash.hpp"
 #include "stm32_gpio.hpp"
 #include "stm32_power.hpp"
@@ -21,6 +22,9 @@ using namespace LibXR;
 #include "Device/BSP/BMI088/bsp_bmi088_config.h"
 /* User Code End 1 */
 
+extern FDCAN_HandleTypeDef hfdcan1;
+extern FDCAN_HandleTypeDef hfdcan2;
+extern FDCAN_HandleTypeDef hfdcan3;
 extern SPI_HandleTypeDef hspi2;
 extern TIM_HandleTypeDef htim3;
 extern TIM_HandleTypeDef htim6;
@@ -51,9 +55,15 @@ extern "C" void app_main(void)
   // PWM
   static STM32PWM pwm_tim3_ch4(&htim3, TIM_CHANNEL_4, false);
 
-  // SPI, UART
+  // SPI, UART, CAN
   static STM32SPI spi2(&hspi2, spi2_rx_buf, spi2_tx_buf, 3);
   static STM32UART usart1(&huart1, usart1_rx_buf, usart1_tx_buf, 5);
+  static STM32CANFD fdcan1(&hfdcan1, 8);
+  LibXR::CAN& can1 = fdcan1;
+  static STM32CANFD fdcan2(&hfdcan2, 8);
+  LibXR::CAN& can2 = fdcan2;
+  static STM32CANFD fdcan3(&hfdcan3, 8);
+  LibXR::CAN& can3 = fdcan3;
 
   // Terminal on usart1
   STDIO::read_ = usart1.read_port_;
@@ -85,6 +95,14 @@ extern "C" void app_main(void)
   XR_REGISTER(ramfs, LibXR::RamFS);
 
   XR_REGISTER(terminal, LibXR::Terminal<128, 96, 5, 5>);
+
+  XR_REGISTER(can1, LibXR::CAN);
+  XR_REGISTER(can2, LibXR::CAN);
+  XR_REGISTER(can3, LibXR::CAN);
+
+  XR_REGISTER(fdcan1, LibXR::FDCAN);
+  XR_REGISTER(fdcan2, LibXR::FDCAN);
+  XR_REGISTER(fdcan3, LibXR::FDCAN);
 
   XR_REGISTER(database, LibXR::Database);
 

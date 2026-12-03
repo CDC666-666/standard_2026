@@ -27,3 +27,10 @@ database:
   enable: true
   block_size: auto
 SYSTEM: FreeRTOS
+FDCAN:
+  fdcan1:
+    queue_size: 8
+  fdcan2:
+    queue_size: 8
+  fdcan3:
+    queue_size: 8
