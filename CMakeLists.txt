@@ -44,7 +44,6 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/User/Device/BSP/BMI088/bsp_bmi088.cpp"
 )
 
 # Add include paths
@@ -68,6 +67,5 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 )
 
 # Add LibXR
-include(${CMAKE_CURRENT_LIST_DIR}/cmake/VerifyAhrsPatch.cmake)
-include(${CMAKE_CURRENT_LIST_DIR}/cmake/VerifyBmi088Patch.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/VerifyUpstreamModules.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/LibXR.CMake)

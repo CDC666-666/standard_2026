@@ -6,3 +6,8 @@ modules:
 - QDU-Robomaster/RMMotor@same-or-dev
 - QDU-Robomaster/DR16@same-or-dev
 - QDU-Robomaster/Referee@same-or-dev
+- QDU-Robomaster/SuperPower@same-or-dev
+- QDU-Robomaster/PowerControl@same-or-dev
+- QDU-Robomaster/Chassis@same-or-dev
+- QDU-Robomaster/Gimbal@same-or-dev
+- QDU-Robomaster/EventBinder@same-or-dev

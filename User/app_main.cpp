@@ -19,8 +19,6 @@ using namespace LibXR;
 
 /* User Code Begin 1 */
 #include "ramfs.hpp"
-#include "Device/BSP/BMI088/bsp_bmi088.h"
-#include "Device/BSP/BMI088/bsp_bmi088_config.h"
 /* User Code End 1 */
 
 extern FDCAN_HandleTypeDef hfdcan1;
@@ -69,7 +67,6 @@ extern "C" void app_main(void)
   static STM32CANFD fdcan3(&hfdcan3, 8);
   LibXR::CAN& can3 = fdcan3;
 
-
   // Flash and database
   static STM32Flash flash(FLASH_REGIONS, FLASH_REGION_NUMBER);
   static DatabaseRaw<STM32Flash::MIN_WRITE_SIZE> database(flash);
@@ -100,10 +97,9 @@ extern "C" void app_main(void)
   XR_REGISTER(database, LibXR::Database);
 
   /* User Code Begin 3 */
+  // Fixed upstream BMI088/AHRS require RamFS; no terminal executes its nodes.
   LibXR::RamFS ramfs("XRobot");
   XR_REGISTER(ramfs, LibXR::RamFS);
-  frame_cdc::Bmi088Runtime bmi088_runtime(pwm_tim3_ch4, ramfs, frame_cdc::imu_heater_enabled);
-  XR_REGISTER(bmi088_runtime, LibXR::PWM);
   /* User Code End 3 */
   XROBOT_MAIN();
 }
