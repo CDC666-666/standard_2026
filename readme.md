@@ -50,7 +50,9 @@ cmake --build --preset Release --parallel 4
 & build/tooling-env/Scripts/python.exe ../tools/verify_official_integration.py
 ```
 
-首次获取依赖去掉 `--offline`。CMake需要带PyYAML的Python，可显式传入 `-DPython3_EXECUTABLE=<MC02绝对路径>/build/tooling-env/Scripts/python.exe`。构建前检查锁定源码无局部补丁，并保留官方生成摘要检查。
+首次获取依赖去掉 `--offline`。CMake需要带PyYAML的Python，优先使用工程的 `build/tooling-env`，也可显式指定 `-DPython3_EXECUTABLE=<Python绝对路径>`。构建前检查锁定源码无局部补丁，并保留官方生成摘要检查。
+
+2026-12-05 在 `main@2414768` 的本地工作区复验 VS Code 的 `MC02: 编译` 任务（`Ctrl+Shift+B`），成功生成 `build/Debug/MC02.elf`。配置和编译任务在 `.vscode/tasks.json` 中直接使用本机 CLion 自带 `cmake.exe` 的绝对路径，STM32Cube 扩展写入的 `cmake.cmakePath` 由 CMake Tools 使用。CMake 的上游源码校验也会拦截模块里的纯排版变动，本次备份并恢复了 `Chassis/Omni.hpp` 的两处换行后通过校验。
 
 只重新生成平台对象可运行 `build/tooling-env/Scripts/libxr.exe stm32 setup -d . --xrobot`，随后重跑车型 `xrobot gen -c`。完整CubeMX入口为 `../tools/official_regenerate.py`（默认仅预览，`--apply`隔离生成并备份后应用），现只读核对上游版本和干净源码，不恢复任何旧补丁。本轮运行了LibXR平台再生成，app_main/app_main.h/flash_map/libxr_config/LibXR.CMake均保持；未运行CubeMX。
 
