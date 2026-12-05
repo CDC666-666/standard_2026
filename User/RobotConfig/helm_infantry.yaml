@@ -1,0 +1,266 @@
+# Chassis source: QDU-Robomaster/bsp-dev-c@c7a6c1057d72bf945e52e0a19cdd79c659da84de, sentry.yaml.
+# CAN3 keeps the steering feedback IDs separate from the existing CAN2 pitch motor.
+modules:
+  - module: QDU-Robomaster/CMD
+    id: cmd
+    args:
+      - mode: CMD::Mode::CMD_OP_CTRL
+      - chassis_cmd_topic_name: "chassis_cmd"
+      - gimbal_cmd_topic_name: "gimbal_cmd"
+      - launcher_cmd_topic_name: "launcher_cmd"
+  - module: QDU-Robomaster/DR16
+    id: dr16
+    args:
+      - uart: uart5
+      - cmd: cmd
+      - param:
+          task_stack_depth_uart: 1536
+          thread_priority_uart: LibXR::Thread::Priority::MEDIUM
+  - module: QDU-Robomaster/Referee
+    id: ref
+    args:
+      - uart: usart1
+      - cmd: nullptr
+      - param:
+          task_stack_depth_uart: 1536
+          baudrate: 115200
+          referee_chassis_tp_name: "chassis_ref"
+          referee_launcher_tp_name: "launcher_ref"
+          referee_robot_game_tp_name: "robot_game_ref"
+          referee_radar_tp_name: "radar_ref"
+          thread_priority_uart: LibXR::Thread::Priority::MEDIUM
+  - module: xrobot-org/BMI088
+    id: bmi088
+    args:
+      - accl_cs: imu_accl_cs
+      - gyro_cs: imu_gyro_cs
+      - gyro_int: imu_gyro_int
+      - spi: spi2
+      - heater_pwm: pwm_tim3_ch4
+      - database: database
+      - ramfs: ramfs
+      - param:
+          gyro_freq: BMI088::GyroFreq::GYRO_2000HZ_BW532HZ
+          accl_freq: BMI088::AcclFreq::ACCL_1600HZ
+          gyro_range: BMI088::GyroRange::DEG_2000DPS
+          accl_range: BMI088::AcclRange::ACCL_24G
+          # 安装方向四元数 (w, x, y, z) / mounting rotation quaternion (w, x, y, z)
+          rotation: '{1.0, 0.0, 0.0, 0.0}'
+          pid_param: '{.p = 0.35}'
+          gyro_topic_name: "gimbal_gyro"
+          accl_topic_name: "gimbal_accl"
+          target_temperature: 45
+          task_stack_depth: 2048
+  - module: xrobot-org/MadgwickAHRS
+    id: ahrs
+    args:
+      - ramfs: ramfs
+      - param:
+          beta: 0.05
+          gyro_topic_name: "gimbal_gyro"
+          accl_topic_name: "gimbal_accl"
+          quaternion_topic_name: "gimbal_quat"
+          euler_topic_name: "gimbal_euler"
+          task_stack_depth: 2048
+  - module: QDU-Robomaster/RMMotor
+    id: motor_pit
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 517
+  - module: QDU-Robomaster/DMMotor
+    id: motor_yaw
+    args:
+      - can_bus: can2
+      - param:
+          model: DMMotor::Model::MOTOR_DM4310
+          reverse: false
+          can_id: 5
+  - module: QDU-Robomaster/SuperPower
+    id: superpower
+    args:
+      - can_bus: can1
+      - chassis_ref_topic_name: "chassis_ref"
+  - module: QDU-Robomaster/PowerControl
+    id: power_control
+    args:
+      - super_power: superpower
+      - is_helm: true
+      - chassis_static_power_loss: 5.5
+      - motor_count_3508: 4
+      - motor_count_6020: 4
+  - module: QDU-Robomaster/Gimbal
+    id: gimbal
+    args:
+      - cmd: cmd
+      - motor_pit: motor_pit
+      - motor_yaw: motor_yaw
+      - referee: '&ref'
+      - param:
+          task_stack_depth: 1536
+          pid_yaw_angle: '{.p = 14.0, .cycle = true}'
+          pid_yaw_omega: '{.p = 4.8}'
+          pid_pit_angle: '{.p = 13.5, .cycle = true}'
+          pid_pit_omega: '{.p = 3.58, .d = 0.01}'
+          pit_max_angle: 0.5332
+          pit_min_angle: 6.1232
+          pit_lc: 0.0
+          pit_theta: 0.0
+          yaw_k: 0.0
+          j_pit: 0.005
+          j_yaw: 0.03
+          pit_zero: 0.5332
+          yaw_zero: 2.8879559
+          patrol_range: 0.0
+          patrol_omega: 0.0
+          reverse_flag: true
+          thread_priority: LibXR::Thread::Priority::HIGH
+          euler_topic_name: "gimbal_euler"
+          gyro_topic_name: "gimbal_gyro"
+          gimbal_cmd_topic_name: "gimbal_cmd"
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_0
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 516
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_1
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 513
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_2
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: true
+          feedback_id: 514
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_3
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 515
+  - module: QDU-Robomaster/RMMotor
+    id: motor_steer_0
+    args:
+      - can_bus: can3
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 520
+  - module: QDU-Robomaster/RMMotor
+    id: motor_steer_1
+    args:
+      - can_bus: can3
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 517
+  - module: QDU-Robomaster/RMMotor
+    id: motor_steer_2
+    args:
+      - can_bus: can3
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 518
+  - module: QDU-Robomaster/RMMotor
+    id: motor_steer_3
+    args:
+      - can_bus: can3
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 519
+  - module: QDU-Robomaster/Chassis
+    id: helm_chassis
+    template_args:
+      - Helm
+    args:
+      - motor_wheel_0: motor_wheel_0
+      - motor_wheel_1: motor_wheel_1
+      - motor_wheel_2: motor_wheel_2
+      - motor_wheel_3: motor_wheel_3
+      - motor_steer_0: '&motor_steer_0'
+      - motor_steer_1: '&motor_steer_1'
+      - motor_steer_2: '&motor_steer_2'
+      - motor_steer_3: '&motor_steer_3'
+      - cmd: cmd
+      - power_control: power_control
+      - referee: ref
+      - task_stack_depth: 2048
+      - param:
+          chassis_param:
+            wheel_radius: 0.07
+            wheel_to_center: 0.31
+            gravity_height: 0.0
+            reduction_ratio: 14
+            wheel_resistance: 0.0
+            error_compensation: 0.0
+            gravity: 83.692
+            length: 0.0
+            width: 0.0
+            rotor_speed_scale: 0.95
+            rotor_omega_min_scale: 0.55
+            rotor_buffer_low_j: 35.0
+            rotor_buffer_high_j: 70.0
+            rotor_scale_lpf_alpha: 0.2
+          pid_follow: '{.p = 1.0, .cycle = true}'
+          pid_velocity_x: '{.k = 0.0015, .p = 14.0}'
+          pid_velocity_y: '{.k = 0.0015, .p = 14.0}'
+          pid_omega: '{.k = 0.15, .p = 30.0, .cycle = true}'
+          pid_wheel_speed_0: '{.k = 0.001, .p = 5.0}'
+          pid_wheel_speed_1: '{.k = 0.001, .p = 5.0}'
+          pid_wheel_speed_2: '{.k = 0.001, .p = 5.0}'
+          pid_wheel_speed_3: '{.k = 0.001, .p = 5.0}'
+          pid_steer_angle_0: '{.p = 50.0, .cycle = true}'
+          pid_steer_angle_1: '{.p = 50.0, .cycle = true}'
+          pid_steer_angle_2: '{.p = 50.0, .cycle = true}'
+          pid_steer_angle_3: '{.p = 50.0, .cycle = true}'
+          pid_steer_speed_0: '{.p = 0.15}'
+          pid_steer_speed_1: '{.p = 0.15}'
+          pid_steer_speed_2: '{.p = 0.15}'
+          pid_steer_speed_3: '{.p = 0.15}'
+          thread_priority: LibXR::Thread::Priority::HIGH
+          chassis_cmd_topic_name: "chassis_cmd"
+          chassis_ref_topic_name: "chassis_ref"
+          gimbal_euler_topic_name: "gimbal_euler"
+  - module: QDU-Robomaster/EventBinder
+    id: event_binder
+    args:
+      - modules: '{{"dr16", dr16}, {"cmd", cmd}, {"chassis", helm_chassis}, {"gimbal", gimbal}}'
+      - event_binding_groups: >-
+          {{
+            {
+              {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL},
+              {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "cmd", CMD::Mode::CMD_AUTO_CTRL},
+              {"dr16", DR16::Key::KEY_R_PRESS,            "cmd", CMD::Mode::CMD_AUTO_CTRL},
+              {"dr16", DR16::Key::KEY_R_RELEASE,          "cmd", CMD::Mode::CMD_OP_CTRL},
+
+              {"cmd", CMD::CMD_EVENT_START_CTRL, "chassis", Helm::ChassisMode::RELAX},
+              {"cmd", CMD::CMD_EVENT_LOST_CTRL,  "chassis", Helm::ChassisMode::RELAX},
+
+              {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "chassis", Helm::ChassisMode::RELAX},
+              {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "chassis", Helm::ChassisMode::FOLLOW},
+              {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "chassis", Helm::ChassisMode::ROTOR},
+              {"dr16", DR16::Key::KEY_Q,                  "chassis", Helm::ChassisMode::FOLLOW},
+              {"dr16", DR16::Key::KEY_E,                  "chassis", Helm::ChassisMode::ROTOR},
+
+              {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "gimbal", GimbalEvent::SET_MODE_RELAX},
+              {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "gimbal", GimbalEvent::SET_MODE_COMMON}
+            }
+          }}
+settings:
+  monitor_sleep_ms: 1000

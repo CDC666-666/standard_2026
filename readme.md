@@ -1,26 +1,46 @@
 # MC02 RoboMaster 控制框架
 
-> 2026-12-03 当前配置已按用户确认的 QDU-Robomaster/bsp-dev-c `c7a6c1057d72bf945e52e0a19cdd79c659da84de` 的 `omni_infantry_3.yaml` 对齐。现有16实例直接使用上游模块，13项依赖及LibXR与该整车锁文件一致，模块源码无本地补丁。MC02底层已按第4.3节对齐SPI/片选GPIO速度档及启动I-Cache，其余配置保持。下方第5–9节均为此前批次的历史资料，不再代表当前温控、禁用状态或补丁恢复方式。
+> 2026-12-05 当前选中 [helm_infantry.yaml](User/RobotConfig/helm_infantry.yaml)，可切换到原样保留的 [omni_infantry_3.yaml](User/RobotConfig/omni_infantry_3.yaml)。在 MC02 本地 `main@632d53e` 的工作树中，接入 QDU 舵轮哨兵的底盘和功率配置，同时沿用步兵的 IMU、云台、遥控及裁判系统。当前舵向为 GM6020，M3508 舵向与光电门回零留给后续改装。第 2.2 节记录全向轮配置，第 4 节开头及第 5–9 节保留以前批次的验证。
 
 ## 1 当前工程与调用方式
 
-实际独立代码根为 `Standard/MC02`，本批改动汇总自 `main@686f992201d547d853134921d6ebff52bfbd7248` 的工作树，包含此前CAN、DR16和USART1改动。代码仓库为 [standard_2026](https://github.com/CDC666-666/standard_2026)。2026-12-03按用户要求检查并按底层到上层按功能分类提交到本地main；未推送、连接探针、烧录或驱动实物。提交与本轮验证见第4.4节，后文历史批次中的“未提交”保留原时点含义。
+实际代码及 Git 根为 `Standard/MC02`，远端是 [standard_2026](https://github.com/CDC666-666/standard_2026)。2026-12-03 按功能分类的基础提交见第 4.4 节。XRobot 按选中的 YAML 生成 `User/xrobot_main.hpp`。舵轮配置构造 20 个实例，全向轮配置构造 16 个实例。
 
-- 底层入口：[MC02.ioc](MC02.ioc)、[User/libxr_config.yaml](User/libxr_config.yaml)、[User/app_main.cpp](User/app_main.cpp)。SPI/片选GPIO速度档及启动I-Cache按第4.3节更新；引脚分配、时钟、FreeRTOS、SPI/DMA、UART、CAN、PWM和Flash存储布局保持。
-- 当前车型：[User/RobotConfig/omni_infantry_3.yaml](User/RobotConfig/omni_infantry_3.yaml)。由官方 `xrobot gen -c` 生成 `User/xrobot_main.hpp`，直接构造BMI088、AHRS、底盘、云台、电机和功率等模块。生成头不手改。
-- [User/xrobot.yaml](User/xrobot.yaml) 是仅含CMD、DR16、Referee、BMI088和AHRS的五实例配置；不是当前选中的整车配置。共有实例参数与车型配置相同。
-- `User/Device/BSP/BMI088` 四个自有文件已删除，不另设IMU包装。BMI088直接使用 `spi2` 与 `pwm_tim3_ch4`，AHRS/云台/底盘使用上游 `gimbal_gyro`、`gimbal_accl`、`gimbal_quat`、`gimbal_euler` Topic。
-- 原 `InhibitedCan`、`omni_gimbal_disabled.yaml` 和自有装配优先级覆盖已移除；电机直接绑定 `can1/can2`。底盘/云台各1536字节控制栈、2ms循环及裁判UI定时器恢复上游行为。SuperPower按模板绑定CAN1。
+- [MC02.ioc](MC02.ioc)、[User/libxr_config.yaml](User/libxr_config.yaml) 和 [User/app_main.cpp](User/app_main.cpp) 提供板级入口。沿用现有板级配置，DR16 接 UART5，裁判系统接 USART1，BMI088 用 SPI2 和 TIM3 CH4。
+- `Chassis<Helm>` 接四个轮向和四个舵向电机，并使用哨兵的底盘与功率参数。云台在底盘前构造，先创建 Helm 订阅的 `yawmotor_angle` Topic。SuperPower 继续绑定 CAN1。
+- 沿用步兵的 DR16 拨杆和 Q/E 按键行为，底盘事件切换到 `Helm::ChassisMode`。为保留原有断联和接管行为，CMD 的掉线及上线事件均请求底盘 RELAX。Helm 原有掉线回调只会调用 `Relax()`，不会修改底盘模式。
+- [User/xrobot.yaml](User/xrobot.yaml) 保留 CMD、DR16、Referee、BMI088 和 AHRS 五实例，可用于底层软件验证。当前应用采用已选中的 `helm_infantry.yaml`。
 
-这里的“与上游一致”指**现有模块的完整参数、PID、事件语义、固定源码版本**。保留MC02硬件所需的6处名称映射：DR16 USART3→UART5；BMI088 ACCL_CS/GYRO_CS/GYRO_INT→本板对应GPIO；SPI1→SPI2；TIM10 CH1→TIM3 CH4。没有把其他板卡IOC覆盖到MC02。
-
-未新增模板中的BlinkLED、BuzzerAlarm、VT13、CameraSync、三台发射电机、InfantryLauncher、HostData、SharedTopic和SharedTopicClient。事件表仅剔除这些未装配实例的源/目标，现有DR16/CMD/底盘/云台的11条绑定逐条保留上游值，包括AUTO_CTRL和Q/E键切换；未装配HostData不代表已有视觉闭环输入。完整差异由 `../tools/verify_vehicle_config.py` 比较并输出。
+2026-12-05 将 13 个 XRobot 模块和 LibXR 源码纳入 MC02 主仓库。模块提交来源见 [xrobot.lock](xrobot.lock)，LibXR 提交来源见 [cmake/LibXR.version](cmake/LibXR.version)。`Helm.hpp`、`Omni.hpp` 等文件现在直接由 MC02 的 Git 跟踪，现有三处 Omni 注释已保留。原模块的 Git 元数据备份在本机 `build/vendor-git-backup-20261205/`，其中的恢复清单记录了各模块原提交。LibXR 子模块原 Git 历史仍保存在主仓库的 Git 元数据里。
 
 ## 2 参数与固定版本
 
-参数来源：[上游车型](https://github.com/QDU-Robomaster/bsp-dev-c/blob/c7a6c1057d72bf945e52e0a19cdd79c659da84de/User/RobotConfig/omni_infantry_3.yaml)及同提交 `xrobot.lock`；已核对本地该提交原件。工具保存只读来源快照与摘要于 `../tools/references/`。锁文件采用上游生成原件作版本输入，再由官方setup收敛为现有13模块闭包，没有手写锁记录。
+### 2.1 当前舵轮配置（2026-12-05）
 
-| 项目 | 当前上游值 |
+底盘、8 个底盘电机和功率参数取自 [上游 sentry.yaml](https://github.com/QDU-Robomaster/bsp-dev-c/blob/c7a6c1057d72bf945e52e0a19cdd79c659da84de/User/RobotConfig/sentry.yaml) 的固定提交。已核对[本地参考原件](../tools/references/sentry.yaml)与上游 Git blob `16c7bf0712ff1be40cd98bdfd46e4a6573d824f1` 一致。步兵公共配置仍以同提交的全向步兵模板为来源。13 项 XRobot 依赖及 LibXR 固定提交保持，生成不需要新增模块。舵向及轮向布局为软件配置，实际插头、线序和机械轮序需按实物核对。
+
+| 部件 | 电机与总线 | 反馈 ID |
+|---|---|---|
+| 轮向 0–3 | M3508 × 4，CAN1；2 号反向 | `0x204`、`0x201`、`0x202`、`0x203` |
+| 舵向 0–3 | GM6020 × 4，CAN3；均未反向 | `0x208`、`0x205`、`0x206`、`0x207` |
+| 云台 Pitch | GM6020，CAN2 | `0x205` |
+| 云台 Yaw | DM4310，CAN2，控制 ID `0x005` | `0x015` |
+
+上游舵向在 CAN2，其中一台与现有 Pitch 都用 `0x205`。本工程把四台舵向电机绑定到已有的 CAN3。两套配置沿用各自的实例 ID 和电机 CAN ID，上车时按对应车型核对。轮半径 0.07 m、轮心距 0.31 m、减速比 14、静态功耗 5.5 W 以及舵向和轮向 PID 均为哨兵参考值。Helm 使用 2048 B 控制栈和 2 ms 周期。以上参数没有按本车现场标定。
+
+固定版 `Helm.hpp` 内置哨兵四个舵角零位，读取舵电机单圈绝对角度，舵向功率分支也按 GM6020 的模型计算。换 M3508 加光电门时，需要根据实际总减速比和方向换算舵轮角、逐轮标定机械零位，并在回零前约束驱动输出。舵向力矩换算和功率模型也需要随电机类型更新。当前固件使用真实 CAN 绑定，本轮仅进行了软件验证，尚未验证带电运行、零位或失联停止时序。
+
+软件验证在 `build/helm-20261205/` 的隔离工作树进行。固定依赖冻结离线 setup、Helm 生成、ARM Debug 和 Release 编译链接均通过。Flash 分别为 171004 B 和 127908 B，DTCM 分别为 83704 B 和 83656 B，RAM_D2 均为 1344 B。DTCM 总量已包含 64 KiB FreeRTOS 堆池，实际栈与堆余量仍需上板测量。
+
+配置核对验证了 20 个实例、13 条事件绑定、每条 CAN 总线内电机反馈 ID 唯一和双 ELF 中的 Helm 线程。板级、SDK 字节、CAN、USART1/裁判和 UART5/DR16 核对通过。固定版 Helm 消费裁判底盘数据，未链接全向轮的裁判 UI 发送路径。主机 CAN、DR16、裁判回归共 7 项通过，Python 再生成测试 4 项通过。隔离构建保留 LibXR 关于 FreeRTOS 软件定时器的既有编译提示。
+
+该次舵轮验证使用固定提交的隔离副本，日志见 `build/helm-20261205/`。原工作区的 `Omni.hpp` 有三处注释，现随主仓库源码保留。
+
+### 2.2 全向轮步兵配置
+
+参数来源为[上游 omni_infantry_3.yaml](https://github.com/QDU-Robomaster/bsp-dev-c/blob/c7a6c1057d72bf945e52e0a19cdd79c659da84de/User/RobotConfig/omni_infantry_3.yaml)及同提交的 `xrobot.lock`。本项目的 [omni_infantry_3.yaml](User/RobotConfig/omni_infantry_3.yaml) 与提交 `632d53e` 的 Git 内容一致，上游原件保存在 `../tools/references/`。
+
+| 项目 | 全向步兵基线值 |
 |---|---|
 | BMI088 | 2000Hz/532Hz陀螺带宽、1600Hz加速度、±2000°/s、±24g；rotation=(1,0,0,0)，采样栈2048B |
 | 温控 | 目标45°C，PID `{.p = 0.35}`，省略字段采用上游PID默认；驱动最终夹紧0..1，不再有25%自有硬限幅或独立超温/数据心跳锁定 |
@@ -35,12 +55,14 @@
 
 ## 3 生成、构建与检查
 
-工具固定为xrobot 1.0.1、libxr 6.0.1、CubeMX 6.17.0 / FW_H7 V1.13.0、ARM GNU 15.2.rel1。CMake/Ninja使用本机CLion 2025.3.3附带版本；配置PATH后从MC02执行：
+工具固定为 XRobot 1.0.1、libxr 6.0.1、CubeMX 6.17.0 / FW_H7 V1.13.0、ARM GNU 15.2.rel1。CMake/Ninja 使用本机 CLion 2025.3.3 附带版本。配置 PATH 后从 MC02 执行，两个车型的生成命令选一个，再重新编译，固件将使用该车型。
 
 ```powershell
 $env:PYTHONUTF8 = '1'
-& build/tooling-env/Scripts/xrobot.exe setup --frozen --offline
-& build/tooling-env/Scripts/xrobot.exe gen -c User/RobotConfig/omni_infantry_3.yaml
+& build/tooling-env/Scripts/python.exe cmake/generate_xrobot.py --check
+& build/tooling-env/Scripts/python.exe cmake/generate_xrobot.py -c User/RobotConfig/helm_infantry.yaml
+# 切到全向轮时改用下面这一行
+# & build/tooling-env/Scripts/python.exe cmake/generate_xrobot.py -c User/RobotConfig/omni_infantry_3.yaml
 cmake --preset Debug
 cmake --build --preset Debug --parallel 4
 cmake --preset Release
@@ -50,21 +72,23 @@ cmake --build --preset Release --parallel 4
 & build/tooling-env/Scripts/python.exe ../tools/verify_official_integration.py
 ```
 
-首次获取依赖去掉 `--offline`。CMake需要带PyYAML的Python，优先使用工程的 `build/tooling-env`，也可显式指定 `-DPython3_EXECUTABLE=<Python绝对路径>`。构建前检查锁定源码无局部补丁，并保留官方生成摘要检查。
+2026-12-05 复验车型切换时，冻结离线 setup 同时检查了两份车型和五实例基础配置。随后依次选中全向轮和舵轮，分别通过 Debug、Release 编译链接以及车型和裁判接口检查。日志在 `build/helm-20261205/switch-profiles/`。
 
-2026-12-05 在 `main@2414768` 的本地工作区复验 VS Code 的 `MC02: 编译` 任务（`Ctrl+Shift+B`），成功生成 `build/Debug/MC02.elf`。配置和编译任务在 `.vscode/tasks.json` 中直接使用本机 CLion 自带 `cmake.exe` 的绝对路径，STM32Cube 扩展写入的 `cmake.cmakePath` 由 CMake Tools 使用。CMake 的上游源码校验也会拦截模块里的纯排版变动，本次备份并恢复了 `Chassis/Omni.hpp` 的两处换行后通过校验。
+克隆 MC02 即取得依赖源码。CMake 需要安装 `xrobot==1.0.1` 的 Python，优先使用本机工程的 `build/tooling-env`，也可用 `-DPython3_EXECUTABLE=<Python绝对路径>` 指定。首次配置时 CMake 生成模块构建清单和缺失的入口头文件，默认使用 `User/xrobot.yaml`。切换车型或修改生成依赖后，用上述命令重新生成。LibXR 的生成摘要检查仍生效。构建产物、工具环境、生成头及生成的模块清单保留在 Git 忽略范围。
 
-只重新生成平台对象可运行 `build/tooling-env/Scripts/libxr.exe stm32 setup -d . --xrobot`，随后重跑车型 `xrobot gen -c`。完整CubeMX入口为 `../tools/official_regenerate.py`（默认仅预览，`--apply`隔离生成并备份后应用），现只读核对上游版本和干净源码，不恢复任何旧补丁。本轮运行了LibXR平台再生成，app_main/app_main.h/flash_map/libxr_config/LibXR.CMake均保持；未运行CubeMX。
+2026-12-05 在 `main@2414768` 的本地工作区复验 VS Code 的 `MC02: 编译` 任务（`Ctrl+Shift+B`），成功生成 `build/Debug/MC02.elf`。配置和编译任务在 `.vscode/tasks.json` 中直接使用本机 CLion 自带 `cmake.exe` 的绝对路径，STM32Cube 扩展写入的 `cmake.cmakePath` 由 CMake Tools 使用。当时使用的上游独立源码校验会拦截纯排版变动，复验通过后保留了历史记录。
 
-软件回归入口为 `../tools/run_vehicle_checks.py`，保留当前18条命令日志于 `build/upstream-alignment-20261203/checks/`。它运行双ARM构建、来源/字段/硬件检查、现有CAN/DR16/Referee主机测试及Python检查；主机测试目录需先按本机CMake/MinGW配置。已移除只适用于自有保护层及达妙参考补丁的测试，原件与改前现场在 `build/upstream-alignment-20261203/before`。
+只重新生成平台对象可运行 `build/tooling-env/Scripts/libxr.exe stm32 setup -d . --xrobot`，随后重跑 `cmake/generate_xrobot.py -c <车型配置>`。完整 CubeMX 入口为 `../tools/official_regenerate.py`，默认预览，`--apply` 隔离生成并备份后应用。再生成前后核对依赖文件的内容和来源版本。本次舵轮接入只运行 XRobot 车型生成，未运行 CubeMX 或 LibXR 平台再生成。
 
-测试与工具仍分别位于兄弟 `Standard/tests`、`Standard/tools`，不属于MC02独立Git根；换机/交付需另外包含工具和来源快照，不能只克隆代码仓库。
+软件回归入口为 `../tools/run_vehicle_checks.py`，按 XRobot 当前选中的车型执行。首次没有生成头时使用清单中的 `helm_infantry.yaml`，日志按车型写到 `build/vehicle-checks/`。原有全向轮批次的 18 条命令日志仍在 `build/upstream-alignment-20261203/checks/`。它运行双ARM构建、来源/字段/硬件检查、现有CAN/DR16/Referee主机测试及Python检查；主机测试目录需先按本机CMake/MinGW配置。已移除只适用于自有保护层及达妙参考补丁的测试，原件与改前现场在 `build/upstream-alignment-20261203/before`。
 
-## 4 软件验证与实际限制
+克隆 MC02 可以独立生成及编译固件。主机测试、完整 CubeMX 再生成和参考比对仍使用兄弟目录 `Standard/tests` 与 `Standard/tools`，需要这些额外功能时另行提供对应目录。
+
+## 4 全向步兵基线的软件验证与实际限制（2026-12-03）
 
 上游整车对齐批次的Debug/Release均编译链接通过，Flash使用177092/132780B，DTCM使用83096/83048B，RAM_D2均1344B。已验证13模块与模板锁定提交一致且源码干净、现有16实例全部参数逐字段一致（仅6个硬件名称映射和未装配设备的事件过滤），固件不再链接Bmi088Runtime或InhibitedCan。2476个底层配置及依赖文件摘要均与改前一致。18条软件检查在CAN旧预期修正后全部通过，初次17/18及定向复验记录均保留在 `build/upstream-alignment-20261203/final-verification.json`，详见开发日志本批记录。
 
-当前产物包含真实底盘/云台任务、CAN发送、超电控制及裁判UI发送路径，**已不再是禁发固件**；本轮没有执行目标固件，也没有新实板验收。与选定上游模板一致，不等于本车零位、限位、PID、量程或温控已验证。尤其DM恢复上游量程后，实际电机固件设置仍需匹配。
+该批全向轮产物包含真实底盘/云台任务、CAN发送、超电控制及裁判UI发送路径，**已不再是禁发固件**；本轮没有执行目标固件，也没有新实板验收。与选定上游模板一致，不等于本车零位、限位、PID、量程或温控已验证。尤其DM恢复上游量程后，实际电机固件设置仍需匹配。
 
 为保持源码一致，本轮保留上游已知限制：DM位置解码有符号转换、位置/速度模式使用基础ID且速度帧DLC=8、Update无反馈仍返回OK；AHRS零梯度数值风险；SuperPower无基于时间的反馈超时及原共享状态实现；云台线程在事件绑定完成前创建。三项CAN `upstream_known_*` 主机审计通过表示成功复现已知缺陷，不表示这些缺陷已修复。Release仍显示上游Referee::FillCharacter两处strnlen边界警告，未屏蔽或改写源码。
 
